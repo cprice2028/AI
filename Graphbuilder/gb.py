@@ -10,6 +10,12 @@ def main():
     #if jumpsStr:=edgesStr[graph["size"]:]:
      # print(jumpsStr)
     print(propsStr)
+    policygraph=getPolicy(graph)
+    pstr=""
+    for v in sorted(policygraph.keys()):
+        pstr=DCTDIRECTION[policygraph[v]["direction"]]
+    print(f"Policy: {"\n".join(pstr[i:i+width] for i in range(0,graph["size"],width))+pstr[graph["size"]:]}")
+        
 
 def dimensions(num):
  if num<1:
@@ -304,6 +310,7 @@ def grfStrJumps(grf):
 def grfSize(grf):
     return grf["size"]
 
+
 def gridFromEdges(grf,edges,width):
     if width==0:
         return ""
@@ -333,6 +340,85 @@ def grfStrEdges(grf):
         grid+=jumpsstr
     return grid
 
+def getPolicy(grf):
+    s= grf["size"]
+    width=grf["width"]
+    rewards=set()
+    for v in range(s): 
+        reward=grfVProps(grf,v).get("rwd",0)
+        if int(reward)!=0:
+            rewards.add(v)
+    
+    backward = {v: [] for v in range(s)}
+    for a, b in grf["edges"]:
+        backward[b].append(a)
+    
+    #dctseen vertex: {level,directions:[]}
+    for r in list(rewards):
+        level=0
+        dctSeen,parseMe={},[r]
+        prev=-1
+        
+        for v in parseMe:
+            if level>=s:
+                break
+            if v in dctSeen and dctSeen[v].get("level",99999)>level:
+                continue
+            if v in dctSeen and level<dctSeen[v].get("level",99999):
+                cur = dctSeen[v]["direction"]
+                
+                if v-width==prev:
+                    cur="U"
+                if v-1==prev and v % width != 0:
+                    cur="L"
+                if v+1==prev and v % width != width - 1:
+                    cur="R"
+                if v+width==prev:
+                    cur="D"
+                    
+                dctSeen[v]["direction"]=cur
+                parseMe.extend([*backward[v]])
+                
+                continue
+            if v in dctSeen and level==dctSeen[v].get("level",99999):
+                cur = dctSeen[v]["direction"]
+                
+                if v-width==prev:
+                    cur+="U"
+                if v-1==prev and v % width != 0:
+                    cur+="L"
+                if v+1==prev and v % width != width - 1:
+                    cur+="R"
+                if v+width==prev:
+                    cur+="D"
+                    
+                dctSeen[v]["direction"]=cur
+                parseMe.extend([*backward[v]])
+                
+                continue
+            
+            print(dctSeen)
+            if prev!=-1:
+                direction=""
+                if v-width==prev:
+                    direction+="U"
+                if v-1==prev and v % width != 0:
+                    direction+="L"
+                if v+1==prev and v % width != width - 1:
+                    direction+="R"
+                if v+width==prev:
+                    direction+="D"
+                dctSeen[v]={"level":level,"direction":direction}
+            else:
+                dctSeen[v]={"level":level,"direction":"*"}
+                
+            parseMe.extend([*backward[v]])
+            backward[v]=[]
+            prev=v
+            level+=1
+            
+    return dctSeen
+        
 def nativeEdges(size,width):
     nativeedges={i:[] for i in range(size)}
     if width<=0:
