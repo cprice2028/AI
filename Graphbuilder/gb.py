@@ -8,13 +8,12 @@ def main():
     if (width:=graph.get("width",0))>0:
         print("\n".join(edgesStr[i:i+width] for i in range(0,graph["size"],width))+edgesStr[graph["size"]:])
     #if jumpsStr:=edgesStr[graph["size"]:]:
-     # print(jumpsStr)
+      #print(jumpsStr)
     print(propsStr)
-    policygraph=getPolicy(graph)
-    pstr=""
-    for v in sorted(policygraph.keys()):
-        pstr=DCTDIRECTION[policygraph[v]["direction"]]
-    print(f"Policy: {"\n".join(pstr[i:i+width] for i in range(0,graph["size"],width))+pstr[graph["size"]:]}")
+    policystr,jumpsgw2=getPolicy(graph)
+    row_str = '\n'.join(policystr[i:i+width] for i in range(0, graph["size"], width))
+    print(f"Policy: \n{row_str}")
+    print(jumpsgw2)
         
 
 def dimensions(num):
@@ -353,71 +352,52 @@ def getPolicy(grf):
     for a, b in grf["edges"]:
         backward[b].append(a)
     
-    #dctseen vertex: {level,directions:[]}
-    for r in list(rewards):
-        level=0
-        dctSeen,parseMe={},[r]
-        prev=-1
-        
-        for v in parseMe:
-            if level>=s:
-                break
-            if v in dctSeen and dctSeen[v].get("level",99999)>level:
-                continue
-            if v in dctSeen and level<dctSeen[v].get("level",99999):
-                cur = dctSeen[v]["direction"]
+    #dctseen vertex: {level,directions}
+    level=0
+    dctSeen,parseMe={r:{"level":0,"direction":""}for r in rewards},[*rewards]
+    prev=-1
+    for a,b in grf["edges"]:
+        if int(grfEProps(grf,a,b).get("rwd",0)) != 0 and a not in dctSeen:
+            dctSeen[a]={"level":1,"direction":""}
+            parseMe.append(a)
+    while parseMe:
+        v=parseMe.pop(0)
+        for prev in [p for p in backward[v] if p not in dctSeen]:
+            dctSeen[prev]={"level": dctSeen[v]["level"]+1,"direction":""}
+            parseMe.append(prev)
+    
+    policy=""
+    for v in range(s):
+        if v in rewards:
+            policy+="*"
+        elif v not in dctSeen:
+            policy+="."
+        else:
+            cur=""
+            for nbr in grf["nbrs"][v]:
+                edgeReward=int(grfEProps(grf,v,nbr).get("rwd",0)) != 0
+
+                if (nbr in dctSeen and dctSeen[nbr]["level"]==dctSeen[v]["level"]-1) or (edgeReward and dctSeen[v]["level"]==1):
+                    if (v,nbr) not in grf["native"]:
+                        pass
+                    else:    
+                        if v-width==nbr:
+                            cur+="U"
+                        if v-1==nbr and v % width != 0:
+                            cur+="L"
+                        if v+1==nbr and v % width != width - 1:
+                            cur+="R"
+                        if v+width==nbr:
+                            cur+="D"
                 
-                if v-width==prev:
-                    cur="U"
-                if v-1==prev and v % width != 0:
-                    cur="L"
-                if v+1==prev and v % width != width - 1:
-                    cur="R"
-                if v+width==prev:
-                    cur="D"
-                    
-                dctSeen[v]["direction"]=cur
-                parseMe.extend([*backward[v]])
-                
-                continue
-            if v in dctSeen and level==dctSeen[v].get("level",99999):
-                cur = dctSeen[v]["direction"]
-                
-                if v-width==prev:
-                    cur+="U"
-                if v-1==prev and v % width != 0:
-                    cur+="L"
-                if v+1==prev and v % width != width - 1:
-                    cur+="R"
-                if v+width==prev:
-                    cur+="D"
-                    
-                dctSeen[v]["direction"]=cur
-                parseMe.extend([*backward[v]])
-                
-                continue
-            
-            print(dctSeen)
-            if prev!=-1:
-                direction=""
-                if v-width==prev:
-                    direction+="U"
-                if v-1==prev and v % width != 0:
-                    direction+="L"
-                if v+1==prev and v % width != width - 1:
-                    direction+="R"
-                if v+width==prev:
-                    direction+="D"
-                dctSeen[v]={"level":level,"direction":direction}
-            else:
-                dctSeen[v]={"level":level,"direction":"*"}
-                
-            parseMe.extend([*backward[v]])
-            backward[v]=[]
-            prev=v
-            level+=1
-            
-    return dctSeen
+            policy+=DCTDIRECTION[cur]
+    jumps=sorted(grf["edges"]-grf["native"])
+
+    jumpsstr=""
+    if jumps:
+        jumpsstr="Jumps: "+", ".join(f"({a}, {b})"+(f"R{grfEProps(grf,a,b)['rwd']}"if "rwd" in grfEProps(grf,a,b) else "")for a,b in jumps)
+
+    return policy,jumpsstr
         
 def nativeEdges(size,width):
     nativeedges={i:[] for i in range(size)}
