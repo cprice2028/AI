@@ -11,9 +11,13 @@ def main():
       #print(jumpsStr)
     print(propsStr)
     policystr,jumpsgw2=getPolicy(graph)
-    row_str = '\n'.join(policystr[i:i+width] for i in range(0, graph["size"], width))
+    if width:
+        row_str = '\n'.join(policystr[i:i+width] for i in range(0, graph["size"], width))
+    else:
+        row_str =policystr
     print(f"Policy: \n{row_str}")
-    print(jumpsgw2)
+    if jumpsgw2:
+        print(jumpsgw2)
         
 
 def dimensions(num):
@@ -357,9 +361,10 @@ def getPolicy(grf):
     dctSeen,parseMe={r:{"level":0,"direction":""}for r in rewards},[*rewards]
     prev=-1
     for a,b in grf["edges"]:
-        if int(grfEProps(grf,a,b).get("rwd",0)) != 0 and a not in dctSeen:
-            dctSeen[a]={"level":1,"direction":""}
-            parseMe.append(a)
+        if int(grfEProps(grf,a,b).get("rwd",0)) != 0:
+            if a not in dctSeen:
+                dctSeen[a]={"level":1,"direction":""}
+                parseMe.append(a)
     while parseMe:
         v=parseMe.pop(0)
         for prev in [p for p in backward[v] if p not in dctSeen]:
@@ -375,9 +380,7 @@ def getPolicy(grf):
         else:
             cur=""
             for nbr in grf["nbrs"][v]:
-                edgeReward=int(grfEProps(grf,v,nbr).get("rwd",0)) != 0
-
-                if (nbr in dctSeen and dctSeen[nbr]["level"]==dctSeen[v]["level"]-1) or (edgeReward and dctSeen[v]["level"]==1):
+                if (nbr in dctSeen and dctSeen[nbr]["level"]==dctSeen[v]["level"]-1) or (dctSeen[v]["level"]==1 and int(grfEProps(grf,v,nbr).get("rwd",0))!=0):
                     if (v,nbr) not in grf["native"]:
                         pass
                     else:    
@@ -392,10 +395,12 @@ def getPolicy(grf):
                 
             policy+=DCTDIRECTION[cur]
     jumps=sorted(grf["edges"]-grf["native"])
-
-    jumpsstr=""
-    if jumps:
-        jumpsstr="Jumps: "+", ".join(f"({a}, {b})"+(f"R{grfEProps(grf,a,b)['rwd']}"if "rwd" in grfEProps(grf,a,b) else "")for a,b in jumps)
+    jumpsstr=[]
+    for a,b in jumps:
+        if a in dctSeen and a not in rewards:
+            if (b in dctSeen and dctSeen[b]["level"]==dctSeen[a]["level"]-1) or (dctSeen[a]["level"]==1 and int(grfEProps(grf,a,b).get("rwd",0))!=0):
+                jumpsstr.append(f"{a}~{b}")
+    jumpsstr=";".join(jumpsstr)
 
     return policy,jumpsstr
         
