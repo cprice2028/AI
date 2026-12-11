@@ -113,35 +113,43 @@ def main():
         print(f"The preferred move is: {mypref}")
         if empty<=10:
             nmx = negamax(board, token)
-            best_move = nmx[-1]
-            min_score = nmx[0]
-            move_seq = nmx[1:]
-            print(f"Min score: {min_score}; move sequence: {move_seq}")
-        
+            print(f"The preferred move is: {nmx[-1]}")
+            print(f"Min score: {nmx[0]}; move sequence: {nmx[1:]}")
  
- 
+CACHE={} 
+
 def negamax(board,token):
     # returns a list of the best possible score that tkn can achieve,
     # along with an optimal (reversed) move sequence
     # that can get token there
+    key=(board,token)
+    if key in CACHE:
+        returns=CACHE[key]
+        return returns
     eTkn=OPPOSITE[token]
     mymoves=findMoves(board,token)
-    emoves=findMoves(board,eTkn)
-    if "." not in board or (not mymoves and not emoves):
-        return [board.count(token)-board.count(eTkn)]
     
-    if not mymoves and emoves:
+    if not mymoves:
+        emoves=findMoves(board,eTkn)
+        if "." not in board or not emoves:
+            CACHE[key]=[board.count(token)-board.count(eTkn)]
+            return CACHE[key]
         nm = negamax(board, eTkn)
-        return [-nm[0]] + nm[1:] + [-1]
+        CACHE[key]=[-nm[0]] + nm[1:] + [-1]
+        return CACHE[key]
         
-    bestSofar =[-65]
+    bestSoFar =[-65]
     for mv in mymoves:
         newBrd=makeMove(board,token,mv)
-        nm=negamax(newBrd,eTkn)
-        if -nm[0]>bestSofar[0]:
-            bestSofar= [-nm[0]]+nm[1:]+[mv]
-
-    return bestSofar
+        newKey=(newBrd,eTkn)
+        if newKey in CACHE:
+            nm=CACHE[newKey]
+        else:
+            nm=negamax(newBrd,eTkn)
+        if -nm[0]>bestSoFar[0]:
+            bestSoFar= [-nm[0]]+nm[1:]+[mv]
+    CACHE[key]=bestSoFar
+    return CACHE[key]
 
 def isSafeEdge(board,move,token):
  
@@ -205,23 +213,22 @@ def quickMove(board,token):
  
  
 def findMoves(board,token):
+    eTkn=OPPOSITE[token]
     indices=[]
     for i in range(L):
-        if board[i]==token:
+        if board[i]==".":
             for constraint in CSET[i]:
                 if constraint:
-                    chars=[]
-                    for pos in constraint:
-                        if board[pos]==OPPOSITE[token]:
-                            chars.append(pos)
-                        elif board[pos]=='.':
-                            if chars:
-                                indices.append(pos)
+                    seen=False
+                    for n,pos in enumerate(constraint):
+                        if board[pos]!=eTkn:
+                            seen = n>0 and board[pos]==token
                             break
-                        else:
-                            break
+                    if seen:
+                        indices.append(i)
+                        break 
  
-    return list(set(indices))
+    return indices
  
  
 def makeMove(board,token,index):
